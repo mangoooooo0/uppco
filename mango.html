@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UPPRPB Tracker — 90-Day Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#E7EAEF; --surface:#F5F7F9; --surface-2:#EDF0F3; --surface-3:#E1E5EB;
+    --ink:#131C2B; --ink-2:#48586C; --ink-3:#7B8798;
+    --line:#C6CDD7; --line-soft:#DCE1E8;
+    --amber:#E39A00; --amber-deep:#A96F00;
+    --green:#1C7A4C; --red:#BE3B2C; --blue:#1b3050;
+    --shadow:0 1px 0 rgba(19,28,43,.04), 0 12px 30px -18px rgba(19,28,43,.35);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:"Inter",system-ui,sans-serif;font-size:15.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+  .mono{font-family:"JetBrains Mono",monospace}
+  h1,h2,h3{font-family:"Space Grotesk",sans-serif;margin:0;line-height:1.05}
+  .eyebrow{font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+
+  /* top bar */
+  .topbar{border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:20}
+  .topbar .wrap{display:flex;align-items:center;justify-content:space-between;height:50px}
+  .badge{display:flex;align-items:center;gap:9px;font-family:"Space Grotesk";font-weight:700}
+  .badge .tick{width:10px;height:10px;background:var(--amber);transform:rotate(45deg)}
+  .ovwrap{display:flex;align-items:center;gap:10px;min-width:200px}
+  .ovbar{flex:1;height:8px;background:var(--surface-3);border-radius:5px;overflow:hidden}
+  .ovbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--amber),#F0B437);transition:width .5s}
+  .ovpct{font-family:"JetBrains Mono";font-weight:700;font-size:13px;min-width:38px;text-align:right}
+
+  /* console header */
+  .console{padding:34px 0 30px;border-bottom:1px solid var(--line)}
+  .console h1{font-size:clamp(26px,4.5vw,40px);font-weight:700;letter-spacing:-.02em}
+  .grid-top{display:grid;grid-template-columns:1.15fr 1fr;gap:22px;margin-top:24px}
+  @media(max-width:760px){.grid-top{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:var(--shadow)}
+  .card .lbl{font-family:"JetBrains Mono";font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:14px}
+
+  .daynums{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-end}
+  .daynums .big{font-family:"Space Grotesk";font-weight:700;font-size:44px;line-height:.9;letter-spacing:-.02em}
+  .daynums .big small{font-size:18px;color:var(--ink-3);font-weight:500}
+  .daynums .u{font-family:"JetBrains Mono";font-size:11px;color:var(--ink-3);letter-spacing:.05em;margin-top:6px}
+  .daynums .left .big{color:var(--amber-deep)}
+  .dateset{display:flex;gap:14px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line-soft)}
+  .dateset label{font-family:"JetBrains Mono";font-size:11px;color:var(--ink-2);display:flex;flex-direction:column;gap:5px}
+  .dateset input{font-family:"JetBrains Mono";font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink)}
+
+  .dots{display:grid;grid-template-columns:repeat(18,1fr);gap:5px;margin-top:4px}
+  .dot{aspect-ratio:1;border-radius:3px;background:var(--surface-3)}
+  .dot.missed{background:#CBD2DB}
+  .dot.today{background:var(--ink);box-shadow:0 0 0 2px var(--amber)}
+  .dot.logged{background:var(--amber)}
+  .dotkey{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px;font-family:"JetBrains Mono";font-size:11px;color:var(--ink-2)}
+  .dotkey span{display:inline-flex;align-items:center;gap:6px}
+  .dotkey i{width:11px;height:11px;border-radius:3px;display:inline-block}
+
+  /* non-negotiables */
+  .nn{padding:26px 0;border-bottom:1px solid var(--line)}
+  .nn h2{font-size:16px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+  .nn h2 .warn{color:var(--red)}
+  .nn ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 22px}
+  @media(max-width:680px){.nn ul{grid-template-columns:1fr}}
+  .nn li{font-size:13.5px;padding-left:18px;position:relative;color:var(--ink-2)}
+  .nn li::before{content:"›";position:absolute;left:2px;color:var(--amber-deep);font-weight:700}
+  .nn li b{color:var(--ink);font-weight:600}
+
+  /* sections */
+  .filters{display:flex;gap:8px;flex-wrap:wrap;padding:24px 0 4px}
+  .fbtn{font-family:"JetBrains Mono";font-size:12px;font-weight:700;letter-spacing:.04em;padding:7px 13px;border:1px solid var(--line);background:var(--surface);border-radius:20px;cursor:pointer;color:var(--ink-2)}
+  .fbtn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  .sec{padding:22px 0 4px}
+  .sec-h{display:flex;align-items:center;gap:12px;margin:8px 0 16px}
+  .sec-h .tag{font-family:"JetBrains Mono";font-weight:700;font-size:11px;letter-spacing:.06em;padding:4px 9px;border-radius:6px;color:#fff}
+  .tag.CS{background:var(--blue)} .tag.RZ{background:#2f4a6e} .tag.GK{background:#4a5f7a} .tag.TY{background:var(--amber-deep)}
+  .sec-h h2{font-size:20px;font-weight:600}
+  .sec-h .w{font-family:"JetBrains Mono";font-size:11.5px;color:var(--ink-3);margin-left:auto}
+
+  .topic{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;background:var(--surface);overflow:hidden}
+  .topic-h{display:flex;align-items:center;gap:12px;padding:13px 16px;cursor:pointer;user-select:none}
+  .topic-h:hover{background:var(--surface-2)}
+  .topic-h .wk{font-family:"JetBrains Mono";font-size:11px;font-weight:700;color:var(--amber-deep);min-width:70px}
+  .topic-h .tn{font-family:"Space Grotesk";font-weight:600;font-size:15.5px;flex:1}
+  .topic-h .tp{font-family:"JetBrains Mono";font-size:12px;color:var(--ink-3);min-width:44px;text-align:right}
+  .topic-h .chev{color:var(--ink-3);transition:transform .2s;font-size:12px}
+  .topic.open .chev{transform:rotate(90deg)}
+  .miniprog{height:4px;background:var(--surface-3)}
+  .miniprog i{display:block;height:100%;width:0;background:var(--green);transition:width .35s}
+  .subs{display:none;padding:6px 16px 14px}
+  .topic.open .subs{display:block}
+  .sub{display:flex;align-items:flex-start;gap:11px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
+  .sub:last-child{border-bottom:0}
+  .sub input{appearance:none;-webkit-appearance:none;width:19px;height:19px;min-width:19px;margin-top:1px;border:1.5px solid var(--line);border-radius:5px;background:var(--surface-2);cursor:pointer;position:relative}
+  .sub input:checked{background:var(--green);border-color:var(--green)}
+  .sub input:checked::after{content:"✓";position:absolute;inset:0;color:#fff;font-size:13px;display:grid;place-items:center;font-weight:700}
+  .sub label{cursor:pointer;flex:1}
+  .sub.done label{color:var(--ink-3);text-decoration:line-through}
+  .star{color:var(--amber);font-size:12px;margin-left:6px}
+  .sub .prio{font-family:"JetBrains Mono";font-size:9.5px;font-weight:700;letter-spacing:.06em;color:var(--amber-deep);border:1px solid var(--amber);border-radius:4px;padding:1px 5px;margin-left:8px;white-space:nowrap}
+
+  /* daily log */
+  .log{padding:30px 0 10px;border-top:1px solid var(--line);margin-top:16px}
+  .logform{display:grid;grid-template-columns:auto auto 1fr auto;gap:10px;align-items:end}
+  @media(max-width:720px){.logform{grid-template-columns:1fr 1fr}}
+  .logform label{font-family:"JetBrains Mono";font-size:11px;color:var(--ink-2);display:flex;flex-direction:column;gap:5px}
+  .logform input{font-family:"Inter";font-size:14px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink);width:100%}
+  .logform input[type=number]{font-family:"JetBrains Mono"}
+  .addbtn{font-family:"Space Grotesk";font-weight:600;font-size:14px;padding:10px 18px;background:var(--ink);color:#fff;border:0;border-radius:9px;cursor:pointer;height:40px}
+  .addbtn:hover{background:#1f2c3f}
+  .logstats{display:flex;gap:26px;margin:16px 0}
+  .logstats .s .n{font-family:"Space Grotesk";font-weight:700;font-size:22px}
+  .logstats .s .l{font-family:"JetBrains Mono";font-size:10.5px;color:var(--ink-3);letter-spacing:.04em}
+  .logrow{display:grid;grid-template-columns:96px 54px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
+  .logrow .d{font-family:"JetBrains Mono";font-size:12px;color:var(--ink-2)}
+  .logrow .h{font-family:"JetBrains Mono";font-weight:700;color:var(--amber-deep);font-size:13px}
+  .logrow .x{cursor:pointer;color:var(--ink-3);font-size:16px;line-height:1}
+  .logrow .x:hover{color:var(--red)}
+  .empty{color:var(--ink-3);font-size:13.5px;padding:14px 0}
+
+  footer{padding:30px 0 60px;color:var(--ink-2);font-size:12.5px}
+  footer .v{background:var(--surface-2);border:1px dashed var(--line);border-radius:10px;padding:14px 16px}
+  footer a{color:var(--amber-deep);font-weight:600;text-decoration:none;border-bottom:1px solid var(--amber)}
+  .savenote{font-family:"JetBrains Mono";font-size:10.5px;color:var(--ink-3);margin-top:8px}
+
+  /* marking system */
+  .marks{padding:26px 0;border-bottom:1px solid var(--line)}
+  .marks h2{font-size:16px;font-weight:600;margin-bottom:16px}
+  .mtable{width:100%;border-collapse:collapse;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .mtable th,.mtable td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line-soft)}
+  .mtable th{font-family:"JetBrains Mono";font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);font-weight:700}
+  .mtable td.num{font-family:"JetBrains Mono";font-weight:700}
+  .mtable tr:last-child td{border-bottom:0}
+  .mtable tr.tot td{background:var(--surface-2);font-weight:700}
+  .wbar{display:flex;height:34px;border-radius:9px;overflow:hidden;margin:16px 0 10px;border:1px solid var(--line)}
+  .wseg{display:flex;align-items:center;justify-content:center;color:#fff;font-family:"JetBrains Mono";font-weight:700;font-size:12px}
+  .wseg.cs{background:var(--blue);flex:50}.wseg.rz{background:#2f4a6e;flex:25}.wseg.gk{background:#4a5f7a;flex:25}
+  .mnote{font-size:13px;color:var(--ink-2);margin-top:10px}
+  .mnote b{color:var(--ink)}
+
+  /* quiz button + modal */
+  .qbtn{font-family:"JetBrains Mono";font-size:10px;font-weight:700;letter-spacing:.03em;color:#fff;background:var(--amber-deep);border:0;border-radius:6px;padding:4px 8px;margin-left:8px;cursor:pointer;white-space:nowrap}
+  .qbtn:hover{background:var(--amber)}
+  .qscore{font-family:"JetBrains Mono";font-size:11px;font-weight:700;color:var(--green);margin-left:8px}
+  .modal{position:fixed;inset:0;background:rgba(19,28,43,.55);display:none;z-index:60;padding:16px;overflow-y:auto}
+  .modal.open{display:block}
+  .modal-box{background:var(--paper);border-radius:16px;max-width:680px;width:100%;margin:20px auto;box-shadow:0 30px 70px -20px rgba(0,0,0,.5)}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);border-radius:16px 16px 0 0;z-index:2}
+  .modal-head h3{font-size:15px;font-weight:600}
+  #qmClose{background:none;border:0;font-size:20px;cursor:pointer;color:var(--ink-3);line-height:1}
+  #qmBody{padding:8px 22px}
+  .q{padding:14px 0;border-bottom:1px solid var(--line-soft)}
+  .q:last-child{border-bottom:0}
+  .qt{font-weight:600;font-size:14.5px;margin-bottom:10px;font-family:"Space Grotesk"}
+  .opt{display:flex;align-items:flex-start;gap:9px;padding:6px 10px;border-radius:8px;font-size:14px;cursor:pointer;border:1px solid transparent;margin-bottom:2px}
+  .opt input{margin-top:3px}
+  .opt.correct{background:rgba(28,122,76,.14);border-color:var(--green)}
+  .opt.wrong{background:rgba(190,59,44,.12);border-color:var(--red)}
+  .exp{display:none;font-size:12.5px;color:var(--ink-2);margin-top:8px;padding:8px 11px;background:var(--surface-2);border-radius:8px;border-left:3px solid var(--amber)}
+  .exp.show{display:block}
+  .modal-foot{display:flex;align-items:center;gap:16px;padding:15px 22px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper);border-radius:0 0 16px 16px}
+  #qmResult{font-family:"JetBrains Mono";font-weight:700;font-size:14px}
+
+  @media print{
+    .topbar,.dateset,.logform,.filters,.dots,.dotkey,.addbtn,.logrow .x,.savenote{display:none}
+    .subs{display:block!important} body{background:#fff}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="wrap">
+  <div class="badge"><span class="tick"></span>UPPRPB · 90-DAY CONSOLE</div>
+  <div class="ovwrap"><span class="mono" style="font-size:11px;color:var(--ink-3)">SYLLABUS</span><div class="ovbar"><i id="ovfill"></i></div><span class="ovpct mono" id="ovpct">0%</span></div>
+</div></div>
+
+<header class="console"><div class="wrap">
+  <div class="eyebrow">Computer Operator Grade A · 3-month tracker</div>
+  <h1>Track it or lose it.</h1>
+
+  <div class="grid-top">
+    <div class="card">
+      <div class="lbl">Countdown</div>
+      <div class="daynums">
+        <div><div class="big" id="dayNum">1<small>/90</small></div><div class="u">day of plan</div></div>
+        <div class="left"><div class="big" id="daysLeft">90</div><div class="u">days to exam</div></div>
+        <div><div class="big" id="hoursTot">0<small>h</small></div><div class="u">logged</div></div>
+      </div>
+      <div class="dateset">
+        <label>Start date<input type="date" id="startDate"></label>
+        <label>Exam date <span style="color:var(--ink-3)">(set when known)</span><input type="date" id="examDate"></label>
+      </div>
+      <div class="savenote" id="saveNote">Progress saves in this browser.</div>
+    </div>
+
+    <div class="card">
+      <div class="lbl">90 days · <span id="loggedCount">0</span> logged</div>
+      <div class="dots" id="dots"></div>
+      <div class="dotkey">
+        <span><i style="background:var(--amber)"></i>logged</span>
+        <span><i style="background:#CBD2DB"></i>missed</span>
+        <span><i style="background:var(--ink)"></i>today</span>
+        <span><i style="background:var(--surface-3)"></i>ahead</span>
+      </div>
+    </div>
+  </div>
+</div></header>
+
+<section class="nn"><div class="wrap">
+  <h2><span class="warn">!</span> Non-negotiables — reread weekly</h2>
+  <ul>
+    <li><b>Attempt all 160.</b> No negative marking — every guess is +EV.</li>
+    <li><b>40% only unlocks typing.</b> Selection = merit on normalized marks. Aim 75%+.</li>
+    <li><b>One bubble per question.</b> Two = zero for that question.</li>
+    <li><b>Never exit with the original OMR</b> = disqualification.</li>
+    <li><b>Typing 85% accuracy.</b> Hindi = Unicode Inscript, daily from Day 1.</li>
+    <li><b>Exam order:</b> CS → Reasoning → GK.</li>
+    <li><b>Verify exam date & admit card</b> at uppbpb.gov.in (not in notification).</li>
+    <li><b>Under 60% on any topic</b> → back into next week's drilling.</li>
+  </ul>
+</div></section>
+
+<section class="marks"><div class="wrap">
+  <h2>Marking system &amp; weightage</h2>
+  <table class="mtable">
+    <tr><th>Section</th><th>Questions</th><th>Marks</th><th>Weightage</th><th>Marks / Q</th></tr>
+    <tr class="cs"><td><b>Computer Science</b></td><td class="num">80</td><td class="num">100</td><td class="num">50%</td><td class="num">1.25</td></tr>
+    <tr><td>Mental Ability &amp; Reasoning</td><td class="num">40</td><td class="num">50</td><td class="num">25%</td><td class="num">1.25</td></tr>
+    <tr><td>General Knowledge</td><td class="num">40</td><td class="num">50</td><td class="num">25%</td><td class="num">1.25</td></tr>
+    <tr class="tot"><td>Total</td><td class="num">160</td><td class="num">200</td><td class="num">100%</td><td class="num">—</td></tr>
+  </table>
+  <div class="wbar">
+    <div class="wseg cs">CS · 100 marks</div>
+    <div class="wseg rz">REASON · 50</div>
+    <div class="wseg gk">GK · 50</div>
+  </div>
+  <p class="mnote"><b>No negative marking.</b> Score = correct × 1.25, then <b>normalized across shifts</b>. <b>Qualify = 40% = 80 marks (64 correct)</b> — but that only unlocks the typing test; final selection is merit on normalized marks. <b>Half your marks live in Computer Science</b> — that is where this exam is won.</p>
+</div></section>
+
+<div class="wrap">
+  <div class="filters" id="filters">
+    <button class="fbtn on" data-f="all">ALL</button>
+    <button class="fbtn" data-f="CS">COMPUTER SCIENCE</button>
+    <button class="fbtn" data-f="RZ">REASONING</button>
+    <button class="fbtn" data-f="GK">GK</button>
+    <button class="fbtn" data-f="TY">TYPING</button>
+    <button class="fbtn" data-f="prio">★ HIGH-ROI ONLY</button>
+  </div>
+  <div id="plan"></div>
+</div>
+
+<section class="log"><div class="wrap">
+  <div class="sec-h"><span class="tag" style="background:var(--ink)">LOG</span><h2>Daily log</h2></div>
+  <div class="logform">
+    <label>Date<input type="date" id="lgDate"></label>
+    <label>Hours<input type="number" id="lgHours" min="0" max="16" step="0.5" placeholder="3"></label>
+    <label>What you covered<input type="text" id="lgNote" placeholder="e.g. Boolean laws + 20 series Qs + 15 min typing"></label>
+    <button class="addbtn" id="lgAdd">Log day</button>
+  </div>
+  <div class="logstats">
+    <div class="s"><div class="n" id="stDays">0</div><div class="l">DAYS LOGGED</div></div>
+    <div class="s"><div class="n" id="stHours">0</div><div class="l">TOTAL HOURS</div></div>
+    <div class="s"><div class="n" id="stAvg">0</div><div class="l">AVG HRS/DAY</div></div>
+    <div class="s"><div class="n" id="stStreak">0</div><div class="l">CURRENT STREAK</div></div>
+  </div>
+  <div id="logList"></div>
+</div></section>
+
+<footer><div class="wrap">
+  <div class="v"><b>Source note.</b> Section split, marking, normalization & typing thresholds are from your uploaded notification (PRPB-B/Computer Operator Grade-A/21/2025). Exam <b>dates aren't in it</b> — confirm schedule & admit card at <a href="https://uppbpb.gov.in">uppbpb.gov.in</a>.</div>
+</div></footer>
+
+<div id="quizModal" class="modal">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="qmTitle">Practice</h3><button id="qmClose" aria-label="Close">✕</button></div>
+    <div id="qmBody"></div>
+    <div class="modal-foot"><button class="addbtn" id="qmCheck">Check answers</button><span id="qmResult"></span></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  // ---------- resilient storage (works as downloaded file; degrades in sandboxes) ----------
+  var mem={};
+  var store={
+    get:function(k){try{var v=localStorage.getItem(k);return v==null?null:v;}catch(e){return (k in mem)?mem[k]:null;}},
+    set:function(k,v){try{localStorage.setItem(k,v);}catch(e){mem[k]=v;}}
+  };
+  function jget(k,d){var v=store.get(k);if(v==null)return d;try{return JSON.parse(v);}catch(e){return d;}}
+  function jset(k,o){store.set(k,JSON.stringify(o));}
+  try{localStorage.setItem("__t","1");localStorage.removeItem("__t");}catch(e){
+    document.getElementById("saveNote").textContent="Heads-up: this preview can't save. Download & open the file to keep progress.";
+  }
+
+  // ---------- plan data ----------
+  var PLAN=[
+    {sec:"Computer Science",tag:"CS",weight:"80 Q · 100 marks · 50%",topics:[
+      {name:"Fundamentals & Introduction",week:"Week 1",subs:[
+        {t:"History & evolution of computers"},{t:"Generations (1st–5th) + technology"},
+        {t:"Organisation — CPU, ALU, CU, registers, buses"},{t:"Hardware — I/O devices, motherboard, ports"},
+        {t:"Software — system vs application, firmware"},{t:"Peripheral devices"},
+        {t:"Memory — RAM/ROM types, cache, secondary",p:1},{t:"Memory units — bit→nibble→byte→KB…PB",p:1},
+        {t:"Algorithm"},{t:"Flowchart & symbols"}]},
+      {name:"Number System",week:"Week 2",subs:[
+        {t:"Decimal / Binary / Octal / Hex",p:1},{t:"Base conversions (all directions)",p:1},
+        {t:"Binary arithmetic (+ − × ÷)",p:1},{t:"1's & 2's complement",p:1},{t:"BCD, ASCII, Unicode"}]},
+      {name:"Boolean Algebra",week:"Week 3",subs:[
+        {t:"Operators — AND/OR/NOT/NAND/NOR/XOR/XNOR",p:1},{t:"Truth tables",p:1},{t:"Logic gates & symbols",p:1},
+        {t:"Laws + De Morgan's theorems",p:1},{t:"Closure property"},{t:"SOP & POS",p:1},
+        {t:"Karnaugh map (K-map)",p:1},{t:"Applications of Boolean logic"}]},
+      {name:"MS Office / Productivity Tools",week:"Week 4",subs:[
+        {t:"MS Word — features + shortcuts",p:1},{t:"MS Excel — formulas, cell refs, charts",p:1},
+        {t:"MS PowerPoint",p:1},{t:"MS Access basics"},{t:"Open Office"},
+        {t:"Office automation — need, EDI, GUI"},{t:"Windows/Unix/Unicode fonts + file exchange"}]},
+      {name:"DBMS",week:"Week 5",subs:[
+        {t:"Data organisation & file management"},{t:"Database concepts (DBMS vs file system)"},
+        {t:"Relational model — tuples, attributes"},{t:"Keys — primary/foreign/candidate/super"},
+        {t:"SQL basics — DDL/DML, SELECT/INSERT/UPDATE"},{t:"Popular DBMS — FoxPro, Oracle"}]},
+      {name:"Computer Networks",week:"Week 6",subs:[
+        {t:"Types — LAN/MAN/WAN/PAN",p:1},{t:"Topologies — bus/star/ring/mesh/tree",p:1},
+        {t:"OSI model — 7 layers + functions",p:1},{t:"TCP/IP model"},
+        {t:"Devices — hub/switch/router/modem/bridge/gateway",p:1},{t:"Transmission media"},
+        {t:"Risk assessment & security issues"}]},
+      {name:"The Internet",week:"Week 7",subs:[
+        {t:"Working with internet & uses"},{t:"Search engines, email"},
+        {t:"E-commerce, e-banking, e-learning"},{t:"Protocols — HTTP/FTP/SMTP/IP/DNS/URL"},{t:"IoT"}]},
+      {name:"Emerging Tech & Web Publishing",week:"Week 8",subs:[
+        {t:"Application software, controlled devices"},{t:"Artificial Intelligence"},
+        {t:"Mobile computing, Green computing"},{t:"OS — Windows, Unix/Linux",p:1},
+        {t:"HTML — tags & structure",p:1},{t:"JavaScript basics"}]},
+      {name:"Data Structures & Cryptography",week:"Week 9",subs:[
+        {t:"Arrays — 1D & 2D, indexing, address calc",p:1},{t:"Stack — LIFO, push/pop, uses",p:1},
+        {t:"Queue — FIFO + circular/priority/deque",p:1},{t:"Cryptography basics — sym/asym, hashing"}]}
+    ]},
+    {sec:"Reasoning",tag:"RZ",weight:"40 Q · 50 marks · 25%",topics:[
+      {name:"Verbal & Analytical",week:"Wk 1–5",subs:[
+        {t:"Analogies — word/number/alphabet",p:1},{t:"Similarities, differences, classification"},
+        {t:"Series — number/letter/mixed",p:1},{t:"Coding-decoding",p:1},{t:"Direction sense",p:1},
+        {t:"Blood relations",p:1},{t:"Ranking & order"},{t:"Seating arrangement & puzzles"},
+        {t:"Syllogism"},{t:"Statement–conclusion/argument/assumption"},{t:"Logical / Venn diagrams"},
+        {t:"Data interpretation"},{t:"Arithmetical reasoning / number series"}]},
+      {name:"Non-verbal & Perception",week:"Wk 6–9",subs:[
+        {t:"Space visualization"},{t:"Mirror & water images"},{t:"Paper folding & cutting"},
+        {t:"Figure series & classification"},{t:"Visual memory, observation, discrimination"},
+        {t:"Decision-making, problem-solving, analysis"},{t:"Abstract ideas & symbols"}]}
+    ]},
+    {sec:"General Knowledge",tag:"GK",weight:"40 Q · 50 marks · 25%",topics:[
+      {name:"Static — India",week:"Wk 1–5",subs:[
+        {t:"General science — Phy/Chem/Bio"},{t:"Indian history — ancient→freedom"},
+        {t:"Constitution & polity",p:1},{t:"Economy, culture, agriculture, trade"},
+        {t:"Geography — India & world + resources"},{t:"Population, environment, urbanisation"},
+        {t:"GST, demonetisation, cyber crime"}]},
+      {name:"UP-specific",week:"Wk 2–6",subs:[
+        {t:"UP geography — districts, rivers",p:1},{t:"UP history & culture",p:1},
+        {t:"UP revenue/police/admin system",p:1},{t:"UP social customs, education, schemes"}]},
+      {name:"Awareness & Current",week:"Wk 7–13",subs:[
+        {t:"National & international organisations"},{t:"Human rights, internal security, terrorism"},
+        {t:"India–neighbour relations"},{t:"Awards, honours, important days"},
+        {t:"Countries/capitals/currencies"},{t:"Books & authors, research & discoveries"},
+        {t:"Social media communication"},{t:"Current affairs — last 6–8 months, UP-first",p:1}]}
+    ]},
+    {sec:"Typing Test",tag:"TY",weight:"qualifying · 85% accuracy",topics:[
+      {name:"Typing (daily, all 13 weeks)",week:"Daily",subs:[
+        {t:"Choose medium — Hindi Inscript 25 / English 30 WPM",p:1},{t:"Record baseline WPM (Wk 1)"},
+        {t:"Reach 80% of target WPM (Wk 7)"},{t:"Lock target WPM @ 85% accuracy (Wk 12)",p:1}]}
+    ]},
+    {sec:"Final Phase",tag:"TY",weight:"weeks 11–13 · last ~21 days",topics:[
+      {name:"Mocks & repair",week:"Wk 11–13",subs:[
+        {t:"Mock #1 & #2 → build error log"},{t:"Mock #3 & #4 → error-log revision"},
+        {t:"Mock #5, #6, #7 → speed/accuracy tuning"},{t:"Re-drill: number systems, Boolean, networking",p:1},
+        {t:"OMR bubbling discipline"},{t:"Current-affairs final sweep"},
+        {t:"Confirm admit card at uppbpb.gov.in",p:1},{t:"Taper — no new topics (last 3–4 days)"}]}
+    ]}
+  ];
+
+  // ---------- VERIFIED question bank (UPPCO level) — 16 high-ROI CS subtopics x 10 ----------
+  var TEXT2KEY={
+    "Generations (1st\u20135th) + technology":"gen",
+    "Organisation \u2014 CPU, ALU, CU, registers, buses":"org",
+    "Memory units \u2014 bit\u2192nibble\u2192byte\u2192KB\u2026PB":"memunit",
+    "Base conversions (all directions)":"baseconv",
+    "Binary arithmetic (+ \u2212 \u00d7 \u00f7)":"binarith",
+    "1's & 2's complement":"complement",
+    "Operators \u2014 AND/OR/NOT/NAND/NOR/XOR/XNOR":"boolop",
+    "Logic gates & symbols":"gates",
+    "Laws + De Morgan's theorems":"boollaws",
+    "Types \u2014 LAN/MAN/WAN/PAN":"nettypes",
+    "Topologies \u2014 bus/star/ring/mesh/tree":"topo",
+    "OSI model \u2014 7 layers + functions":"osi",
+    "Devices \u2014 hub/switch/router/modem/bridge/gateway":"netdev",
+    "Stack \u2014 LIFO, push/pop, uses":"stack",
+    "Queue \u2014 FIFO + circular/priority/deque":"queue",
+    "Arrays \u2014 1D & 2D, indexing, address calc":"arrays",
+    "SQL basics \u2014 DDL/DML, SELECT/INSERT/UPDATE":"sql",
+    "Keys \u2014 primary/foreign/candidate/super":"keys",
+    "Database concepts (DBMS vs file system)":"dbconcepts",
+    "MS Excel \u2014 formulas, cell refs, charts":"excel",
+    "MS Word \u2014 features + shortcuts":"word",
+    "SOP & POS":"soppos",
+    "OS \u2014 Windows, Unix/Linux":"os",
+    "Protocols \u2014 HTTP/FTP/SMTP/IP/DNS/URL":"protocols",
+    "E-commerce, e-banking, e-learning":"ecom",
+    "Artificial Intelligence":"ai",
+    "Risk assessment & security issues":"security",
+    "Application software, controlled devices":"appsw",
+    "Analogies \u2014 word/number/alphabet":"analogies",
+    "Direction sense":"direction",
+    "Coding-decoding":"coding",
+    "Blood relations":"blood",
+    "Constitution & polity":"polity",
+    "UP revenue/police/admin system":"upadmin"
+  };
+  var QBANK={
+    gen:[
+      {q:"First generation computers used which main technology?",o:["Transistors","Vacuum tubes","Integrated Circuits","Microprocessors"],a:1,e:"1st generation (1940s\u201350s) used vacuum tubes."},
+      {q:"Transistors were used in which generation of computers?",o:["First","Second","Third","Fourth"],a:1,e:"2nd generation replaced vacuum tubes with transistors."},
+      {q:"Integrated Circuits (ICs) characterise which generation?",o:["First","Second","Third","Fourth"],a:2,e:"3rd generation introduced ICs."},
+      {q:"Microprocessors were introduced in which generation?",o:["First","Second","Third","Fourth"],a:3,e:"4th generation is based on microprocessors (VLSI)."},
+      {q:"Which generation is associated with Artificial Intelligence?",o:["Third","Fourth","Fifth","Sixth"],a:2,e:"5th generation focuses on AI and parallel processing."},
+      {q:"ENIAC belongs to which generation?",o:["First","Second","Third","Fourth"],a:0,e:"ENIAC was a first-generation vacuum-tube computer."},
+      {q:"The programming language mainly used in the first generation was:",o:["Machine language","COBOL","C","Java"],a:0,e:"1st generation was programmed in machine (binary) language."},
+      {q:"VLSI technology is used in which generation?",o:["Second","Third","Fourth","First"],a:2,e:"4th generation uses VLSI (Very Large Scale Integration)."},
+      {q:"Which generation used magnetic drums for memory?",o:["First","Third","Fourth","Fifth"],a:0,e:"1st generation used magnetic drums for primary memory."},
+      {q:"Fifth generation computers are primarily based on:",o:["Vacuum tubes","Transistors","Artificial Intelligence","ICs"],a:2,e:"5th generation is built around AI concepts."}
+    ],
+    org:[
+      {q:"The brain of the computer is the:",o:["RAM","CPU","Monitor","Keyboard"],a:1,e:"The CPU (Central Processing Unit) is called the brain of the computer."},
+      {q:"Which unit performs arithmetic and logical operations?",o:["Control Unit","ALU","Memory Unit","Register"],a:1,e:"The ALU handles arithmetic and logic operations."},
+      {q:"Which unit coordinates and controls all operations of the computer?",o:["ALU","Control Unit","Cache","Bus"],a:1,e:"The Control Unit directs and coordinates operations."},
+      {q:"The CPU consists of the ALU, the Control Unit and:",o:["Monitor","Registers","Keyboard","Printer"],a:1,e:"CPU = ALU + Control Unit + Registers."},
+      {q:"Registers are located in the:",o:["Hard disk","CPU","Monitor","Keyboard"],a:1,e:"Registers are small, fast storage inside the CPU."},
+      {q:"Which is the fastest memory in a computer?",o:["RAM","Registers","Hard disk","Cache"],a:1,e:"Registers are the fastest storage, faster than cache and RAM."},
+      {q:"The full form of ALU is:",o:["Arithmetic Logic Unit","Automatic Logic Unit","Arithmetic Local Unit","Advanced Logic Unit"],a:0,e:"ALU = Arithmetic Logic Unit."},
+      {q:"Data travels between CPU components through the:",o:["Bus","Register","Cache","Port"],a:0,e:"A bus carries data/address/control signals between components."},
+      {q:"The Control Unit directs the processor by:",o:["storing data permanently","fetching and decoding instructions","printing output","displaying images"],a:1,e:"The CU fetches, decodes and controls execution of instructions."},
+      {q:"In a microcomputer, the CPU is also known as the:",o:["Microprocessor","Monitor","Motherboard","Modem"],a:0,e:"In microcomputers the CPU is a single-chip microprocessor."}
+    ],
+    memunit:[
+      {q:"1 nibble equals how many bits?",o:["2","4","8","16"],a:1,e:"A nibble = 4 bits (half a byte)."},
+      {q:"1 byte equals how many bits?",o:["4","8","16","2"],a:1,e:"1 byte = 8 bits."},
+      {q:"1 KB traditionally equals how many bytes?",o:["100","1000","1024","512"],a:2,e:"1 KB = 1024 bytes (2^10)."},
+      {q:"1 MB equals how many KB?",o:["1000","1024","512","8"],a:1,e:"1 MB = 1024 KB."},
+      {q:"Which is the smallest unit of data?",o:["Byte","Bit","Nibble","KB"],a:1,e:"A bit (binary digit) is the smallest unit."},
+      {q:"Which is the largest among these units?",o:["KB","MB","GB","TB"],a:3,e:"Order: KB < MB < GB < TB."},
+      {q:"1 GB equals how many MB?",o:["1024","1000","512","8"],a:0,e:"1 GB = 1024 MB."},
+      {q:"Half a byte is called a:",o:["Bit","Nibble","Word","KB"],a:1,e:"4 bits = 1 nibble = half a byte."},
+      {q:"1 TB equals how many GB?",o:["1000","1024","512","2"],a:1,e:"1 TB = 1024 GB."},
+      {q:"Which unit is larger than a Gigabyte?",o:["Kilobyte","Megabyte","Terabyte","Byte"],a:2,e:"A Terabyte (TB) is larger than a Gigabyte (GB)."}
+    ],
+    baseconv:[
+      {q:"Binary 1010 in decimal is:",o:["8","10","12","5"],a:1,e:"1010\u2082 = 8+0+2+0 = 10."},
+      {q:"Decimal 8 in binary is:",o:["1000","1010","1100","0100"],a:0,e:"8 = 1000\u2082."},
+      {q:"Hexadecimal A in decimal is:",o:["10","11","12","15"],a:0,e:"Hex A = 10."},
+      {q:"Binary 1111 in decimal is:",o:["15","14","16","7"],a:0,e:"1111\u2082 = 8+4+2+1 = 15."},
+      {q:"Decimal 16 in hexadecimal is:",o:["F","10","16","1A"],a:1,e:"16 = 0x10 in hex."},
+      {q:"Octal 17 in decimal is:",o:["15","17","23","9"],a:0,e:"17\u2088 = 1\u00d78 + 7 = 15."},
+      {q:"Binary 1000 in decimal is:",o:["6","8","10","16"],a:1,e:"1000\u2082 = 8."},
+      {q:"Hexadecimal 1F in decimal is:",o:["31","16","25","15"],a:0,e:"1F = 1\u00d716 + 15 = 31."},
+      {q:"Decimal 10 in binary is:",o:["1010","1000","1100","0110"],a:0,e:"10 = 1010\u2082."},
+      {q:"Binary 110 in octal is:",o:["6","4","3","2"],a:0,e:"110\u2082 = 6, and 6 in octal is 6."}
+    ],
+    binarith:[
+      {q:"In binary, 1 + 1 = ?",o:["10","1","11","0"],a:0,e:"1+1 = 10 (0 carry 1) in binary."},
+      {q:"Binary: 1011 + 0001 = ?",o:["1100","1010","1110","1001"],a:0,e:"11 + 1 = 12 = 1100\u2082."},
+      {q:"Binary: 101 + 011 = ?",o:["1000","0110","1010","1110"],a:0,e:"5 + 3 = 8 = 1000\u2082."},
+      {q:"In binary, 1 + 0 = ?",o:["1","10","0","11"],a:0,e:"1 + 0 = 1."},
+      {q:"Binary: 111 + 1 = ?",o:["1000","0111","1001","1111"],a:0,e:"7 + 1 = 8 = 1000\u2082."},
+      {q:"Binary: 10 \u00d7 10 = ?",o:["100","10","1000","110"],a:0,e:"2 \u00d7 2 = 4 = 100\u2082."},
+      {q:"Binary: 1010 \u2212 0011 = ?",o:["0111","1001","0101","1011"],a:0,e:"10 \u2212 3 = 7 = 0111\u2082."},
+      {q:"Binary: 1100 + 0011 = ?",o:["1111","1001","1010","1110"],a:0,e:"12 + 3 = 15 = 1111\u2082."},
+      {q:"Binary: 11 \u00d7 10 = ?",o:["110","101","100","111"],a:0,e:"3 \u00d7 2 = 6 = 110\u2082."},
+      {q:"In binary, 1 + 1 + 1 = ?",o:["11","10","111","100"],a:0,e:"3 = 11\u2082."}
+    ],
+    complement:[
+      {q:"1's complement of 1010 is:",o:["0101","1010","0110","1011"],a:0,e:"Invert every bit: 1010 \u2192 0101."},
+      {q:"2's complement of 1010 is:",o:["0110","0101","1011","1001"],a:0,e:"1's complement 0101, then +1 = 0110."},
+      {q:"1's complement is obtained by:",o:["inverting all bits","adding 1","subtracting 1","shifting left"],a:0,e:"1's complement = flip every bit."},
+      {q:"2's complement = 1's complement + ?",o:["1","0","2","10"],a:0,e:"Add 1 to the 1's complement."},
+      {q:"1's complement of 0000 is:",o:["1111","0000","0001","1000"],a:0,e:"Invert all bits: 0000 \u2192 1111."},
+      {q:"2's complement of 0001 is:",o:["1111","1110","0001","0010"],a:0,e:"1's comp 1110, +1 = 1111."},
+      {q:"1's complement of 1111 is:",o:["0000","1111","1110","0001"],a:0,e:"Invert all bits: 1111 \u2192 0000."},
+      {q:"Negative numbers are commonly stored using:",o:["1's complement","2's complement","BCD","Gray code"],a:1,e:"2's complement is the standard signed representation."},
+      {q:"2's complement of 0110 is:",o:["1010","1001","0110","1011"],a:0,e:"1's comp 1001, +1 = 1010."},
+      {q:"In 4 bits, the 2's complement of 0000 is:",o:["0000","1111","0001","1000"],a:0,e:"1111 + 1 = 10000; dropping carry gives 0000."}
+    ],
+    boolop:[
+      {q:"A + A = ?",o:["A","0","1","2A"],a:0,e:"Idempotent law: A + A = A."},
+      {q:"A \u00b7 A = ?",o:["A","0","1","A\u00b2"],a:0,e:"Idempotent law: A \u00b7 A = A."},
+      {q:"A + 0 = ?",o:["A","0","1","A'"],a:0,e:"Identity law for OR: A + 0 = A."},
+      {q:"A \u00b7 1 = ?",o:["A","1","0","A'"],a:0,e:"Identity law for AND: A \u00b7 1 = A."},
+      {q:"A + 1 = ?",o:["1","A","0","A'"],a:0,e:"Anything OR 1 = 1 (null law)."},
+      {q:"A \u00b7 0 = ?",o:["0","A","1","A'"],a:0,e:"Anything AND 0 = 0 (null law)."},
+      {q:"A + A' = ?",o:["1","0","A","A'"],a:0,e:"Complement law: A + A' = 1."},
+      {q:"A \u00b7 A' = ?",o:["0","1","A","A'"],a:0,e:"Complement law: A \u00b7 A' = 0."},
+      {q:"(A')' = ?",o:["A","A'","1","0"],a:0,e:"Double complement returns A."},
+      {q:"The OR operation in Boolean algebra is represented by:",o:["+","\u00b7","\u2212","/"],a:0,e:"OR is written with + ; AND with \u00b7 (dot)."}
+    ],
+    gates:[
+      {q:"Which gate outputs 1 only when all inputs are 1?",o:["OR","AND","NOT","NOR"],a:1,e:"AND outputs 1 only if every input is 1."},
+      {q:"Which gate outputs 1 when at least one input is 1?",o:["AND","OR","NOT","NAND"],a:1,e:"OR outputs 1 if any input is 1."},
+      {q:"Which gate simply inverts its input?",o:["AND","OR","NOT","XOR"],a:2,e:"NOT (inverter) flips 0\u21941."},
+      {q:"NAND gate is a combination of:",o:["NOT + AND","NOT + OR","AND + OR","XOR + NOT"],a:0,e:"NAND = AND followed by NOT."},
+      {q:"NOR gate is a combination of:",o:["NOT + OR","NOT + AND","AND + OR","XOR + NOT"],a:0,e:"NOR = OR followed by NOT."},
+      {q:"XOR gate outputs 1 when the inputs are:",o:["equal","different","both 1","both 0"],a:1,e:"XOR = 1 when inputs differ."},
+      {q:"Output of an AND gate with inputs 1 and 0 is:",o:["0","1","10","undefined"],a:0,e:"AND(1,0) = 0."},
+      {q:"Output of an OR gate with inputs 0 and 0 is:",o:["0","1","10","2"],a:0,e:"OR(0,0) = 0."},
+      {q:"Which of these is a universal gate?",o:["AND","OR","NAND","XOR"],a:2,e:"NAND (and NOR) are universal gates."},
+      {q:"XNOR gate outputs 1 when the inputs are:",o:["different","equal","both 0 only","both 1 only"],a:1,e:"XNOR = 1 when inputs are equal."}
+    ],
+    boollaws:[
+      {q:"De Morgan's theorem: (A\u00b7B)' = ?",o:["A' + B'","A' \u00b7 B'","A + B","AB"],a:0,e:"(A\u00b7B)' = A' + B'."},
+      {q:"De Morgan's theorem: (A+B)' = ?",o:["A' \u00b7 B'","A' + B'","AB","A + B"],a:0,e:"(A+B)' = A' \u00b7 B'."},
+      {q:"A + AB = ?",o:["A","AB","B","A + B"],a:0,e:"Absorption law: A + AB = A."},
+      {q:"A(A + B) = ?",o:["A","AB","B","A + AB"],a:0,e:"Absorption law: A(A+B) = A."},
+      {q:"Commutative law states A + B = ?",o:["B + A","AB","A'B'","0"],a:0,e:"Order does not matter: A + B = B + A."},
+      {q:"The associative law applies to which operations?",o:["AND and OR","NOT only","XOR only","none"],a:0,e:"Both AND and OR are associative."},
+      {q:"Distributive law: A(B + C) = ?",o:["AB + AC","A + BC","ABC","A + B + C"],a:0,e:"A(B+C) = AB + AC."},
+      {q:"A + A'B = ?",o:["A + B","A","B","AB"],a:0,e:"Redundancy law: A + A'B = A + B."},
+      {q:"The identity element for the OR operation is:",o:["0","1","A","A'"],a:0,e:"A + 0 = A, so 0 is the OR identity."},
+      {q:"The identity element for the AND operation is:",o:["1","0","A","A'"],a:0,e:"A \u00b7 1 = A, so 1 is the AND identity."}
+    ],
+    nettypes:[
+      {q:"LAN stands for:",o:["Local Area Network","Large Area Network","Long Area Network","Local Access Network"],a:0,e:"LAN = Local Area Network."},
+      {q:"WAN stands for:",o:["Wide Area Network","Wireless Area Network","World Area Network","Web Area Network"],a:0,e:"WAN = Wide Area Network."},
+      {q:"MAN stands for:",o:["Metropolitan Area Network","Main Area Network","Mobile Area Network","Managed Area Network"],a:0,e:"MAN = Metropolitan Area Network."},
+      {q:"Which network covers the smallest area?",o:["WAN","MAN","LAN","PAN"],a:3,e:"PAN (Personal Area Network) covers the smallest range."},
+      {q:"The Internet is an example of which network type?",o:["LAN","MAN","WAN","PAN"],a:2,e:"The Internet is the largest WAN."},
+      {q:"A network limited to a single building is usually a:",o:["WAN","LAN","MAN","Internet"],a:1,e:"A single building/campus is served by a LAN."},
+      {q:"A network that spans a city is a:",o:["LAN","MAN","WAN","PAN"],a:1,e:"City-scale network = MAN."},
+      {q:"PAN stands for:",o:["Personal Area Network","Public Area Network","Private Area Network","Portable Area Network"],a:0,e:"PAN = Personal Area Network."},
+      {q:"Which network generally has the highest data transfer speed?",o:["WAN","MAN","LAN","Internet"],a:2,e:"LANs have the highest speed over short distances."},
+      {q:"Bluetooth typically forms which type of network?",o:["WAN","PAN","MAN","LAN"],a:1,e:"Bluetooth creates a short-range PAN."}
+    ],
+    topo:[
+      {q:"In which topology are all devices connected to a central hub?",o:["Bus","Star","Ring","Mesh"],a:1,e:"Star topology connects all nodes to a central hub/switch."},
+      {q:"Which topology uses a single backbone cable?",o:["Star","Bus","Ring","Mesh"],a:1,e:"Bus topology shares one backbone cable."},
+      {q:"In which topology does each device connect to two neighbours forming a loop?",o:["Ring","Star","Bus","Mesh"],a:0,e:"Ring topology forms a closed loop."},
+      {q:"In which topology is every device connected to every other device?",o:["Star","Ring","Mesh","Bus"],a:2,e:"Full mesh connects every node to every other."},
+      {q:"Which topology requires the most cabling?",o:["Bus","Star","Ring","Mesh"],a:3,e:"Mesh needs the most links (n(n\u22121)/2)."},
+      {q:"Failure of the central hub disables the whole network in which topology?",o:["Bus","Star","Ring","Mesh"],a:1,e:"In star, the hub is a single point of failure."},
+      {q:"A single cable break can bring down the whole network in which topology?",o:["Star","Bus","Mesh","Hybrid"],a:1,e:"A break in the bus backbone affects all nodes."},
+      {q:"A combination of two or more topologies is called:",o:["Hybrid","Mesh","Tree","Ring"],a:0,e:"Mixed topologies form a hybrid topology."},
+      {q:"Which topology is the most fault-tolerant?",o:["Bus","Ring","Mesh","Star"],a:2,e:"Mesh has redundant paths, so it is most reliable."},
+      {q:"In a tree topology, devices are arranged in a:",o:["hierarchy","circle","single line","full mesh"],a:0,e:"Tree topology is hierarchical."}
+    ],
+    osi:[
+      {q:"How many layers are there in the OSI model?",o:["5","6","7","4"],a:2,e:"The OSI model has 7 layers."},
+      {q:"Which is the lowest (layer 1) of the OSI model?",o:["Physical","Data Link","Network","Application"],a:0,e:"Layer 1 is the Physical layer."},
+      {q:"Which is the topmost (layer 7) of the OSI model?",o:["Physical","Application","Transport","Session"],a:1,e:"Layer 7 is the Application layer."},
+      {q:"Routing between networks occurs at which OSI layer?",o:["Data Link","Network","Transport","Physical"],a:1,e:"Routing is a Network layer (L3) function."},
+      {q:"Reliable end-to-end delivery is handled by which layer?",o:["Network","Transport","Session","Physical"],a:1,e:"The Transport layer (L4) ensures reliable delivery."},
+      {q:"MAC addresses are used at which OSI layer?",o:["Physical","Data Link","Network","Transport"],a:1,e:"MAC addressing is a Data Link (L2) function."},
+      {q:"IP addressing works at which OSI layer?",o:["Data Link","Network","Session","Application"],a:1,e:"IP addressing is at the Network layer (L3)."},
+      {q:"Which layer transmits raw bits over the medium?",o:["Physical","Data Link","Transport","Session"],a:0,e:"The Physical layer transmits raw bits."},
+      {q:"The OSI layer order from layer 1 upward begins with:",o:["Application","Physical","Network","Transport"],a:1,e:"It starts at Physical (L1) and ends at Application (L7)."},
+      {q:"Which OSI layer establishes and terminates sessions?",o:["Session","Transport","Network","Physical"],a:0,e:"The Session layer (L5) manages sessions."}
+    ],
+    netdev:[
+      {q:"Which device broadcasts incoming data to all its ports?",o:["Switch","Hub","Router","Bridge"],a:1,e:"A hub broadcasts to all ports (no filtering)."},
+      {q:"Which device forwards data only to the intended port using MAC addresses?",o:["Hub","Switch","Repeater","Modem"],a:1,e:"A switch forwards frames using MAC addresses."},
+      {q:"Which device connects different networks and routes using IP?",o:["Hub","Switch","Router","Repeater"],a:2,e:"A router connects networks and routes by IP."},
+      {q:"Which device converts digital signals to analog and back?",o:["Router","Modem","Switch","Hub"],a:1,e:"A modem modulates/demodulates signals."},
+      {q:"Which device regenerates weak signals to extend distance?",o:["Repeater","Router","Bridge","Gateway"],a:0,e:"A repeater regenerates/amplifies signals."},
+      {q:"Which device connects two networks that use different protocols?",o:["Hub","Switch","Gateway","Repeater"],a:2,e:"A gateway translates between different protocols."},
+      {q:"A switch operates primarily at which OSI layer?",o:["Physical","Data Link","Network","Transport"],a:1,e:"A switch works at the Data Link layer (L2)."},
+      {q:"A router operates primarily at which OSI layer?",o:["Physical","Data Link","Network","Session"],a:2,e:"A router works at the Network layer (L3)."},
+      {q:"A hub operates at which OSI layer?",o:["Physical","Data Link","Network","Transport"],a:0,e:"A hub works at the Physical layer (L1)."},
+      {q:"Which device connects two LAN segments to reduce collisions?",o:["Bridge","Hub","Repeater","Modem"],a:0,e:"A bridge segments a network to reduce collisions."}
+    ],
+    stack:[
+      {q:"A stack follows which principle?",o:["FIFO","LIFO","FCFS","Random"],a:1,e:"Stack = Last In, First Out (LIFO)."},
+      {q:"LIFO stands for:",o:["Last In First Out","Last In Final Out","Late In First Out","List In First Out"],a:0,e:"LIFO = Last In First Out."},
+      {q:"Adding an element to a stack is called:",o:["Push","Pop","Enqueue","Insert"],a:0,e:"Insertion onto a stack is 'push'."},
+      {q:"Removing an element from a stack is called:",o:["Push","Pop","Dequeue","Delete"],a:1,e:"Removal from a stack is 'pop'."},
+      {q:"The end where a stack's insertion/deletion happens is the:",o:["Top","Front","Rear","Base"],a:0,e:"Operations happen at the 'top' of the stack."},
+      {q:"Which of these uses a stack?",o:["Function call / recursion management","Printer queue","FCFS scheduling","BFS traversal"],a:0,e:"Function calls and recursion use a stack (call stack)."},
+      {q:"Stack overflow occurs when:",o:["a push is attempted on a full stack","a pop is attempted on an empty stack","top = 0","never"],a:0,e:"Overflow = pushing onto an already-full stack."},
+      {q:"Stack underflow occurs when:",o:["a pop is attempted on an empty stack","a push is attempted on a full stack","top = max","never"],a:0,e:"Underflow = popping from an empty stack."},
+      {q:"Which expression notation is evaluated using a stack?",o:["Postfix (RPN)","Infix only","Decimal","Binary"],a:0,e:"Postfix expressions are evaluated with a stack."},
+      {q:"In a stack, the last element pushed is:",o:["the first to be removed","the last to be removed","removed randomly","never removed"],a:0,e:"LIFO: last in is first out."}
+    ],
+    queue:[
+      {q:"A queue follows which principle?",o:["LIFO","FIFO","Random","LILO"],a:1,e:"Queue = First In, First Out (FIFO)."},
+      {q:"FIFO stands for:",o:["First In First Out","Fast In Fast Out","First In Final Out","Full In First Out"],a:0,e:"FIFO = First In First Out."},
+      {q:"Insertion in a queue happens at the:",o:["Rear","Front","Top","Middle"],a:0,e:"Elements are added at the rear (back)."},
+      {q:"Deletion in a queue happens at the:",o:["Rear","Front","Top","Middle"],a:1,e:"Elements are removed from the front."},
+      {q:"Adding an element to a queue is called:",o:["Enqueue","Dequeue","Push","Pop"],a:0,e:"Insertion into a queue is 'enqueue'."},
+      {q:"Removing an element from a queue is called:",o:["Enqueue","Dequeue","Push","Peek"],a:1,e:"Removal from a queue is 'dequeue'."},
+      {q:"A queue allowing insertion/deletion at both ends is a:",o:["Deque","Circular queue","Priority queue","Stack"],a:0,e:"A deque is a double-ended queue."},
+      {q:"In a circular queue, the last position connects back to the:",o:["first position","middle","rear","top"],a:0,e:"Circular queue links the rear back to the front."},
+      {q:"Which scenario is best modelled by a queue?",o:["People waiting in a line","Stack of plates","Undo operation","Recursion"],a:0,e:"A line of people is FIFO \u2014 a queue."},
+      {q:"A queue serving elements by priority is a:",o:["Priority queue","Deque","Circular queue","Simple queue"],a:0,e:"A priority queue serves by priority, not arrival order."}
+    ],
+    arrays:[
+      {q:"An array is a collection of elements of:",o:["the same data type","different data types","only integers","only characters"],a:0,e:"Arrays hold elements of the same type."},
+      {q:"In languages like C, array indexing starts from:",o:["0","1","\u22121","any value"],a:0,e:"Array indices are 0-based in C/Java/etc."},
+      {q:"For an array of size n, the valid indices are:",o:["0 to n\u22121","1 to n","0 to n","1 to n\u22121"],a:0,e:"Valid indices run 0 to n\u22121."},
+      {q:"A two-dimensional array is commonly used to represent a:",o:["matrix","single row only","stack","queue"],a:0,e:"A 2D array represents a matrix / grid."},
+      {q:"In a 0-indexed array of 10 elements, the last element is at index:",o:["9","10","11","0"],a:0,e:"Indices 0\u20139, so the last is 9."},
+      {q:"Accessing an array element by its index takes:",o:["constant time","linear time","logarithmic time","variable time"],a:0,e:"Indexed access is O(1) \u2014 constant time."},
+      {q:"Elements of an array are stored in:",o:["contiguous memory locations","random locations","linked nodes","a tree"],a:0,e:"Array elements occupy contiguous memory."},
+      {q:"A 2D array declared a[3][4] has how many elements?",o:["12","7","3","4"],a:0,e:"3 \u00d7 4 = 12 elements."},
+      {q:"The number of elements an array can hold is its:",o:["size / length","index","pointer","value"],a:0,e:"That count is the array's size (length)."},
+      {q:"A[i] in a one-dimensional array refers to:",o:["the element at index i","the address only","the size","the last element"],a:0,e:"A[i] accesses the element at position i."}
+    ],
+    sql:[
+      {q:"Which SQL sub-language is used to define the structure of a database?",o:["DDL","DML","TCL","DCL"],a:0,e:"DDL (CREATE/ALTER/DROP) defines structure. [PYQ 2025]"},
+      {q:"Which SQL clause restricts the rows returned by a query?",o:["GROUP BY","WHERE","HAVING","ORDER BY"],a:1,e:"WHERE filters rows. [PYQ 2025]"},
+      {q:"The primary purpose of SQL in a database is:",o:["defragmenting the disk","managing and querying databases","creating graphics","designing the UI"],a:1,e:"SQL manages and queries relational data. [PYQ 2025]"},
+      {q:"Which command inserts new rows into a table?",o:["INSERT","UPDATE","DELETE","SELECT"],a:0,e:"INSERT adds new records."},
+      {q:"SELECT, INSERT, UPDATE and DELETE belong to which category?",o:["DDL","DML","DCL","TCL"],a:1,e:"DML manipulates data in tables."}
+    ],
+    keys:[
+      {q:"Which integrity constraint ensures a value in one table must also appear in another related table?",o:["Functional dependency","Referential integrity","Assertion","Domain constraint"],a:1,e:"Referential integrity ties a foreign key to a primary key. [PYQ 2025]"},
+      {q:"'Tuple cardinality' of a table refers to the number of:",o:["keys","rows","tables","columns"],a:1,e:"Cardinality = rows (tuples); degree = columns. [PYQ 2025]"},
+      {q:"A primary key:",o:["can be NULL","uniquely identifies each row","allows duplicates","is optional"],a:1,e:"A primary key is unique and non-NULL."},
+      {q:"A column that references the primary key of another table is a:",o:["primary key","candidate key","foreign key","super key"],a:2,e:"A foreign key links to another table's primary key."},
+      {q:"The number of attributes (columns) in a relation is its:",o:["cardinality","degree","tuple","domain"],a:1,e:"Degree = number of attributes."}
+    ],
+    dbconcepts:[
+      {q:"In a core banking solution, which component ensures real-time updating across all branches?",o:["CRM system","Centralized Database Server","Data Mart","Data Warehouse"],a:1,e:"A centralized DB server keeps branches in sync. [PYQ 2025]"},
+      {q:"The File Control Block (FCB) in a file management system mainly:",o:["encrypts data files","manages user permissions","stores metadata about a file","monitors transactions"],a:2,e:"An FCB holds a file's metadata. [PYQ 2025]"},
+      {q:"Compared with a plain file system, a DBMS mainly reduces:",o:["data redundancy and inconsistency","electricity usage","typing speed","screen size"],a:0,e:"A DBMS controls redundancy and enforces consistency."},
+      {q:"A collection of logically related data stored together is called a:",o:["file","database","folder","cell"],a:1,e:"That organised collection is a database."},
+      {q:"Which is a popular DBMS named in the O-level syllabus?",o:["Photoshop","Oracle","Chrome","Notepad"],a:1,e:"Oracle (and FoxPro) are named DBMS examples."}
+    ],
+    excel:[
+      {q:"Which MS Office tool is primarily used to create spreadsheets and perform calculations?",o:["OneNote","Excel","Word","Outlook"],a:1,e:"Excel is the spreadsheet application. [PYQ 2025]"},
+      {q:"Which function counts only the numeric entries in a selected range?",o:["COUNTA","COUNTIF","COUNTBLANK","COUNT"],a:3,e:"COUNT counts numbers; COUNTA counts any non-empty cell. [PYQ 2025]"},
+      {q:"What happens when you 'freeze panes' in a spreadsheet?",o:["the worksheet locks and cannot be edited","it auto-saves changes","specific rows/columns stay visible while scrolling","formatting is removed"],a:2,e:"Frozen rows/columns stay on screen while scrolling. [PYQ 2025]"},
+      {q:"In Excel, the cell reference $A$1 is:",o:["relative","mixed","absolute","circular"],a:2,e:"Both $ signs lock row and column = absolute."},
+      {q:"Every formula in an Excel cell begins with:",o:["=","+","@","#"],a:0,e:"Formulas start with the = sign."}
+    ],
+    word:[
+      {q:"What does the Ctrl + Enter shortcut do in MS Word?",o:["inserts a page break","saves the document","opens a new document","copies selected text"],a:0,e:"Ctrl+Enter inserts a page break. [PYQ 2025]"},
+      {q:"Which software lets you create form letters using mail merge?",o:["CorelDRAW","MM Cura","OpenOffice Impress","MS Word"],a:3,e:"Mail merge for form letters is a Word feature. [PYQ 2025]"},
+      {q:"Ctrl + Z in MS Word performs:",o:["undo","redo","cut","save"],a:0,e:"Ctrl+Z undoes the last action."},
+      {q:"Which shortcut saves a document in MS Word?",o:["Ctrl+S","Ctrl+P","Ctrl+O","Ctrl+N"],a:0,e:"Ctrl+S = Save."},
+      {q:"Word processing software is mainly used to:",o:["edit photos","create and format text documents","build spreadsheets","send email"],a:1,e:"Word processors create/format documents."}
+    ],
+    soppos:[
+      {q:"Boolean multiplication is equivalent to which logic operation?",o:["XOR","OR","NOT","AND"],a:3,e:"The Boolean product (.) is the AND operation. [PYQ 2025]"},
+      {q:"Which is a valid canonical Product of Sums (POS) expression?",o:["(A)(B)(C)","(A+B+C)(A'+B'+C')","(A+B)(C)","(A+B')(B+C')"],a:1,e:"POS = product (AND) of full sum-terms. [PYQ 2025]"},
+      {q:"Which of these is a valid SOP expression?",o:["(A+B)(A+C)","(A+B+C)(A+C)","AB + BC + AC","(A+C)(B+C)"],a:2,e:"SOP = sum (OR) of product (AND) terms. [PYQ 2025]"},
+      {q:"Using Boolean laws, A + AB simplifies to:",o:["A+B","B","AB","A"],a:3,e:"Absorption law: A + AB = A. [PYQ 2025]"},
+      {q:"SOP stands for:",o:["Sum of Products","Set of Products","Sum of Powers","Series of Products"],a:0,e:"SOP = Sum of Products."}
+    ],
+    os:[
+      {q:"Which statement is correct about a preemptive operating system?",o:["processes voluntarily release the CPU","only one process runs in the system","a started process cannot be interrupted","the OS can forcibly take the CPU from a running process"],a:3,e:"Preemptive scheduling lets the OS reclaim the CPU. [PYQ 2025]"},
+      {q:"The purpose of Windows 'Safe Mode' is to:",o:["switch user accounts","enhance graphics performance","reset the operating system","start Windows with minimal drivers/services for troubleshooting"],a:3,e:"Safe Mode loads a minimal environment for fixing issues. [PYQ 2025]"},
+      {q:"Which is an open-source operating system?",o:["Windows","Linux","macOS","MS-DOS"],a:1,e:"Linux is open-source."},
+      {q:"The core part of an OS that manages hardware and resources is the:",o:["shell","kernel","driver","file"],a:1,e:"The kernel is the OS core."},
+      {q:"Which of these is an operating system?",o:["MS Word","Unix","Google Chrome","MS Excel"],a:1,e:"Unix is an OS; the others are applications."}
+    ],
+    protocols:[
+      {q:"URL stands for:",o:["Universal Research Locator","Universal Referencing Language","Uniform Resource Locator","Unified Routing Link"],a:2,e:"URL = Uniform Resource Locator. [PYQ 2025]"},
+      {q:"Which HTTP status code means a page has been permanently moved to a new URL?",o:["200","500","301","404"],a:2,e:"301 = Moved Permanently. [PYQ 2025]"},
+      {q:"Which protocol is used to send email?",o:["HTTP","FTP","SMTP","ICMP"],a:2,e:"SMTP sends outgoing mail."},
+      {q:"Which protocol transfers files between a client and server?",o:["FTP","SMTP","DNS","ARP"],a:0,e:"FTP = File Transfer Protocol."},
+      {q:"DNS is mainly used to:",o:["encrypt data","translate domain names into IP addresses","send email","compress files"],a:1,e:"DNS resolves names to IP addresses."}
+    ],
+    ecom:[
+      {q:"The main role of SSL/TLS encryption in e-commerce is to:",o:["boost website loading speed","protect payment transactions and sensitive user information","reduce transaction cost","generate keys for mobile payments"],a:1,e:"SSL/TLS secures data in transit. [PYQ 2025]"},
+      {q:"The primary purpose of encryption in e-banking is to:",o:["allow easy account access","speed up transactions","protect sensitive information from unauthorized access","verify user identity"],a:2,e:"Encryption keeps banking data confidential. [PYQ 2025]"},
+      {q:"A credential stuffing attack occurs when:",o:["phishing emails trick users into downloads","stolen usernames/passwords are automatically tested to gain access","a user shares a password with a classmate","the server is flooded with fake registrations"],a:1,e:"Stolen credentials are replayed in bulk. [PYQ 2025]"},
+      {q:"Which best describes a VPN?",o:["it gives unrestricted access to all websites","it encrypts internet traffic to provide secure access","it replaces the need for an ISP","it speeds up the internet"],a:1,e:"A VPN encrypts traffic over a secure tunnel. [PYQ 2025]"},
+      {q:"E-commerce refers to:",o:["printing documents","buying and selling goods/services over the internet","editing images","offline record keeping"],a:1,e:"E-commerce = online buying/selling."}
+    ],
+    ai:[
+      {q:"Which method is commonly used to reduce overfitting and improve a deep learning model's generalization?",o:["adding unlimited hidden layers","removing activation functions","dropout regularization during training","training without a validation dataset"],a:2,e:"Dropout randomly disables neurons to curb overfitting. [PYQ 2025]"},
+      {q:"In a standard GAN architecture, how many neural networks are used?",o:["Two","One","Three","Four"],a:0,e:"A GAN uses a generator + a discriminator = two. [PYQ 2025]"},
+      {q:"AI stands for:",o:["Automatic Input","Artificial Intelligence","Advanced Interface","Applied Integration"],a:1,e:"AI = Artificial Intelligence."},
+      {q:"Which is an application of Artificial Intelligence?",o:["speech recognition","soldering circuits","photocopying","manual typing"],a:0,e:"Speech recognition is a classic AI task."},
+      {q:"Machine learning is a subfield of:",o:["Artificial Intelligence","spreadsheet software","networking hardware","word processing"],a:0,e:"ML is a branch of AI."}
+    ],
+    security:[
+      {q:"Which of the following is NOT primarily designed to provide security in network systems?",o:["Intrusion Detection System","Antivirus software","Firewall","Load balancing"],a:3,e:"Load balancing is for performance/availability, not security. [PYQ 2025]"},
+      {q:"Which threat violates the confidentiality aspect of the CIA triad?",o:["ARP poisoning","data backup failure","denial-of-service attack","packet sniffing"],a:3,e:"Sniffing = eavesdropping, which breaks confidentiality. [PYQ 2025]"},
+      {q:"What security threat occurs when an attacker masquerades as another entity?",o:["packet sniffing","ransomware","spoofing","virus attack"],a:2,e:"Impersonating another entity is spoofing. [PYQ 2025]"},
+      {q:"Which is a physical security measure in a network environment?",o:["SSL encryption","antivirus installation","biometric access control","digital signature"],a:2,e:"Biometric access control is a physical safeguard. [PYQ 2025]"},
+      {q:"A denial-of-service (DoS) attack mainly targets which part of the CIA triad?",o:["confidentiality","integrity","availability","authentication"],a:2,e:"DoS overwhelms a service, breaking availability."}
+    ],
+    appsw:[
+      {q:"The primary function of application software is to:",o:["perform specific user-oriented tasks","control peripheral devices","manage hardware resources","provide a platform for other software"],a:0,e:"Applications do user tasks; the OS handles hardware. [PYQ 2025]"},
+      {q:"Code Red is a type of:",o:["photo editing software","antivirus program","video editing software","computer virus/worm"],a:3,e:"Code Red is a well-known worm (malware). [PYQ 2025]"},
+      {q:"Which sensor is most commonly integrated into vehicles for real-time parking assistance?",o:["magnetic sensor","ultrasonic sensor","temperature sensor","optical sensor"],a:1,e:"Ultrasonic sensors measure distance while parking. [PYQ 2025]"},
+      {q:"Which of these is application software?",o:["Windows","MS Excel","a device driver","BIOS"],a:1,e:"Excel is application software; the rest are system software."},
+      {q:"Which of these is system software?",o:["MS Word","the Operating System","Photoshop","VLC player"],a:1,e:"The OS is system software."}
+    ],
+    analogies:[
+      {q:"DREAM : GPHYP :: ROMAN : ?",o:["UMPQY","UMPYQ","UPYMP","UNYPQ"],a:1,e:"Pattern +3,-2,+3,-2,+3 gives ROMAN\u2192UMPYQ. [PYQ 2025]"},
+      {q:"NPRT : MKIG :: OQSU : ?",o:["LJFH","JLHF","LJHF","JLFH"],a:2,e:"Each letter maps to (27\u2212position): OQSU\u2192LJHF. [PYQ 2025]"},
+      {q:"JKZI : WXMV :: OWHQ : ?",o:["BJUD","UAOC","PAQV","LMQG"],a:0,e:"ROT13 shift of each letter: OWHQ\u2192BJUD. [PYQ 2025]"},
+      {q:"FH : IK :: MO : ?",o:["GH","YX","PR","DE"],a:2,e:"Add 3 to each letter: MO\u2192PR. [PYQ 2025]"},
+      {q:"BRANCH : ARBHCN :: BURDEN : ?",o:["RUEBND","RUBNED","NEDBUR","RUNEDB"],a:1,e:"Swap 1st & 3rd letter of each triplet: BURDEN\u2192RUBNED. [PYQ 2025]"}
+    ],
+    direction:[
+      {q:"Sneha is facing East. In which direction is her left hand?",o:["North","South","East","West"],a:0,e:"Facing east, the left hand points north. [PYQ 2025]"},
+      {q:"A person walks 7 km East, turns right and walks 8 km, then turns left and walks 5 km. Direction from the start?",o:["North-west","South-east","South-west","North-east"],a:1,e:"Ends up east and south of start = South-east. [PYQ 2025]"},
+      {q:"Lokesh drives 15 km North, turns left 10 km, turns left 5 km, then turns left 10 km. Direction from the start?",o:["East","South","West","North"],a:3,e:"He finishes due north of the start point. [PYQ 2025]"},
+      {q:"You are facing North and turn 90\u00b0 clockwise. You now face:",o:["East","West","South","North"],a:0,e:"90\u00b0 clockwise from North = East."},
+      {q:"Facing West, your right hand points toward:",o:["North","South","East","West"],a:0,e:"Facing west, the right hand = north."}
+    ],
+    coding:[
+      {q:"Codes: T=$, N=%, P=^, C=&, G=*, A=?, S=@, E=+, H=#, K=\u00a3, I=\u00c6. How is 'PAN' written?",o:["%^@","^?%","^#$","*^"],a:1,e:"P=^, A=?, N=% \u2192 ^?%. [PYQ 2025]"},
+      {q:"'A1B'=A is mother of B; 'A2B'=brother; 'A3B'=father; 'A4B'=sister. Which shows P is the maternal uncle of Q?",o:["P 2 M 1 N 4 Q","Q 1 S 3 P 3 Q","Q 2 N 1 M 3 P","P 1 S 4 N 2 Q"],a:0,e:"P is brother of M, who is mother of Q \u2192 maternal uncle. [PYQ 2025]"},
+      {q:"If CAT is coded as DBU (each letter +1), then DOG is coded as:",o:["EPH","EPG","FPH","EQH"],a:0,e:"D\u2192E, O\u2192P, G\u2192H = EPH."},
+      {q:"If MOUSE is coded NPVTF (each letter +1), then CAT is coded:",o:["DBU","DBV","EBU","DCU"],a:0,e:"C\u2192D, A\u2192B, T\u2192U = DBU."},
+      {q:"If A=1, B=2, C=3 ..., the sum of the letters in 'CAB' is:",o:["5","6","7","9"],a:1,e:"3 + 1 + 2 = 6."}
+    ],
+    blood:[
+      {q:"Kiran is the father of Ravi. Ravi is the brother of Kavya. How is Kavya related to Kiran?",o:["mother-in-law","sister","grandmother","daughter"],a:3,e:"Kavya is Ravi's sister, hence Kiran's daughter. [PYQ 2025]"},
+      {q:"A is the son of B. B is the sister of C. How is C related to A?",o:["maternal uncle/aunt","father","brother","son"],a:0,e:"C is a sibling of A's mother = maternal uncle/aunt."},
+      {q:"Pointing to a man, a woman says, 'He is the son of my grandfather's only son.' How is he related to her?",o:["brother","father","uncle","son"],a:0,e:"Grandfather's only son = her father; his son = her brother."},
+      {q:"X is the mother of Y. Y is the father of Z. How is X related to Z?",o:["mother","grandmother","sister","aunt"],a:1,e:"X is Z's paternal grandmother."},
+      {q:"P is the husband of Q. R is the daughter of P. How is Q related to R?",o:["mother","sister","aunt","grandmother"],a:0,e:"Q is P's wife, hence R's mother."}
+    ],
+    polity:[
+      {q:"Under which Article can a High Court issue writs to protect Fundamental Rights?",o:["Article 228","Article 226","Article 224","Article 222"],a:1,e:"Article 226 empowers High Courts to issue writs. [PYQ 2025]"},
+      {q:"Part XVIII of the Indian Constitution deals with:",o:["local government","fundamental rights","emergency provisions","directive principles"],a:2,e:"Part XVIII covers Emergency Provisions. [PYQ 2025]"},
+      {q:"NITI Aayog replaced which former institution?",o:["Planning Commission","SEBI","RBI","Election Commission"],a:0,e:"NITI Aayog replaced the Planning Commission in 2015. [PYQ 2025]"},
+      {q:"The Chief Executive Officer of the National Human Rights Commission is called the:",o:["Chief Justice","President","Director General","Secretary-General"],a:3,e:"The Secretary-General is the CEO of the NHRC. [PYQ 2025]"},
+      {q:"Fundamental Rights are guaranteed under which Part of the Constitution?",o:["Part III","Part IV","Part I","Part V"],a:0,e:"Part III (Articles 12\u201335) contains Fundamental Rights."}
+    ],
+    upadmin:[
+      {q:"Who heads an administrative division (mandal) in Uttar Pradesh?",o:["Sub-Divisional Magistrate","Tehsildar","District Magistrate","Divisional Commissioner"],a:3,e:"A division (mandal) is headed by the Divisional Commissioner. [PYQ 2025]"},
+      {q:"Which UP district had the highest literacy rate (80.12%) as per Census 2011?",o:["Ghaziabad","Gautam Buddha Nagar","Kanpur Nagar","Lucknow"],a:1,e:"Gautam Buddha Nagar recorded the highest literacy. [PYQ 2025]"},
+      {q:"Who is the head of a district in UP administration?",o:["Divisional Commissioner","District Magistrate / Collector","Tehsildar","SDM"],a:1,e:"The District Magistrate heads a district."},
+      {q:"A district in UP is divided into tehsils (sub-divisions) headed by a:",o:["Tehsildar","Sub-Divisional Magistrate (SDM)","Lekhpal","Commissioner"],a:1,e:"An SDM heads a sub-division."},
+      {q:"The lowest-level revenue / land-record official in a UP village is the:",o:["Lekhpal","District Magistrate","Commissioner","SDM"],a:0,e:"The Lekhpal maintains village land records."}
+    ]
+  };
+
+  // build stable ids
+  PLAN.forEach(function(s,si){s.topics.forEach(function(t,ti){t.subs.forEach(function(u,ui){u.id="s"+si+"t"+ti+"u"+ui;});});});
+
+  var DAY=86400000;
+  var checks=jget("upp:checks",{});
+  var logs=jget("upp:logs",[]);
+  var cfg=jget("upp:cfg",{});
+  var scores=jget("upp:scores",{});
+  var curFilter="all";
+
+  function todayStr(){var d=new Date();return d.toISOString().slice(0,10);}
+  function parse(s){if(!s)return null;var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
+  function dayDiff(a,b){return Math.floor((b-a)/DAY);}
+
+  // ---------- render plan ----------
+  var planEl=document.getElementById("plan");
+  function renderPlan(){
+    planEl.innerHTML="";
+    PLAN.forEach(function(s,si){
+      var visTopics=s.topics.filter(function(t){
+        if(curFilter==="all"||curFilter==="prio")return true;
+        return s.tag===curFilter;
+      });
+      if(curFilter!=="all"&&curFilter!=="prio"&&s.tag!==curFilter)return;
+      var sec=document.createElement("section");sec.className="sec";
+      var done=0,tot=0;
+      s.topics.forEach(function(t){t.subs.forEach(function(u){tot++;if(checks[u.id])done++;});});
+      sec.innerHTML='<div class="sec-h"><span class="tag '+s.tag+'">'+s.tag+'</span><h2>'+s.sec+'</h2><span class="w">'+s.weight+'</span></div>';
+      s.topics.forEach(function(t,ti){
+        var subsHtml="",td=0,tt=0,any=false;
+        t.subs.forEach(function(u){
+          if(curFilter==="prio"&&!u.p)return;
+          any=true;tt++;var ck=!!checks[u.id];if(ck)td++;
+          var qk=TEXT2KEY[u.t], qextra="";
+          if(qk&&QBANK[qk]){
+            var best=scores[qk];
+            qextra='<button class="qbtn" data-qk="'+qk+'">Practice 10 Q</button>'+
+                   (best!=null?'<span class="qscore">'+best+'/10</span>':'');
+          }
+          subsHtml+='<div class="sub'+(ck?" done":"")+'">'+
+            '<input type="checkbox" data-id="'+u.id+'"'+(ck?" checked":"")+'>'+
+            '<label data-id="'+u.id+'">'+u.t+(u.p?'<span class="prio">ROI</span>':"")+'</label>'+qextra+'</div>';
+        });
+        if(!any)return;
+        // full counts for the topic bar (not filtered)
+        var fd=0,ft=0;t.subs.forEach(function(u){ft++;if(checks[u.id])fd++;});
+        var pct=ft?Math.round(fd/ft*100):0;
+        var top=document.createElement("div");top.className="topic"+(pct>0&&pct<100?" open":"");
+        top.innerHTML='<div class="topic-h"><span class="wk">'+t.week+'</span><span class="tn">'+t.name+'</span>'+
+          '<span class="tp">'+fd+'/'+ft+'</span><span class="chev">▶</span></div>'+
+          '<div class="miniprog"><i style="width:'+pct+'%"></i></div>'+
+          '<div class="subs">'+subsHtml+'</div>';
+        top.querySelector(".topic-h").addEventListener("click",function(e){
+          if(e.target.tagName==="INPUT")return; top.classList.toggle("open");
+        });
+        sec.appendChild(top);
+      });
+      planEl.appendChild(sec);
+    });
+    // wire checkboxes
+    planEl.querySelectorAll('input[type=checkbox]').forEach(function(cb){
+      cb.addEventListener("change",function(){
+        checks[cb.dataset.id]=cb.checked; jset("upp:checks",checks); renderPlan(); updateOverall();
+      });
+    });
+  }
+
+  function updateOverall(){
+    var d=0,tt=0;
+    PLAN.forEach(function(s){s.topics.forEach(function(t){t.subs.forEach(function(u){tt++;if(checks[u.id])d++;});});});
+    var pct=tt?Math.round(d/tt*100):0;
+    document.getElementById("ovfill").style.width=pct+"%";
+    document.getElementById("ovpct").textContent=pct+"%";
+  }
+
+  // ---------- filters ----------
+  document.getElementById("filters").addEventListener("click",function(e){
+    var b=e.target.closest(".fbtn"); if(!b)return;
+    curFilter=b.dataset.f;
+    this.querySelectorAll(".fbtn").forEach(function(x){x.classList.toggle("on",x===b);});
+    renderPlan();
+  });
+
+  // ---------- dates & countdown ----------
+  var startEl=document.getElementById("startDate"),examEl=document.getElementById("examDate");
+  startEl.value=cfg.start||todayStr();
+  examEl.value=cfg.exam||"";
+  function saveCfg(){cfg.start=startEl.value;cfg.exam=examEl.value;jset("upp:cfg",cfg);renderCountdown();renderDots();}
+  startEl.addEventListener("change",saveCfg);
+  examEl.addEventListener("change",saveCfg);
+
+  function renderCountdown(){
+    var start=parse(startEl.value)||new Date();
+    var today=parse(todayStr());
+    var elapsed=Math.max(0,dayDiff(start,today));
+    var dayNum=Math.min(90,elapsed+1);
+    document.getElementById("dayNum").innerHTML=dayNum+'<small>/90</small>';
+    var left;
+    if(examEl.value){left=Math.max(0,dayDiff(today,parse(examEl.value)));}
+    else{left=Math.max(0,90-elapsed);}
+    document.getElementById("daysLeft").textContent=left;
+  }
+
+  // ---------- dot grid ----------
+  var dotsEl=document.getElementById("dots");
+  function renderDots(){
+    var start=parse(startEl.value)||new Date();
+    var today=parse(todayStr());
+    var logged={}; logs.forEach(function(l){logged[l.date]=true;});
+    dotsEl.innerHTML="";
+    for(var i=0;i<90;i++){
+      var d=new Date(start.getTime()+i*DAY);
+      var ds=d.toISOString().slice(0,10);
+      var cls="dot";
+      if(logged[ds])cls+=" logged";
+      else if(d.getTime()===today.getTime())cls+=" today";
+      else if(d<today)cls+=" missed";
+      var el=document.createElement("div");el.className=cls;el.title="Day "+(i+1)+" · "+ds;
+      dotsEl.appendChild(el);
+    }
+    document.getElementById("loggedCount").textContent=logs.length;
+  }
+
+  // ---------- daily log ----------
+  var lgDate=document.getElementById("lgDate");lgDate.value=todayStr();
+  document.getElementById("lgAdd").addEventListener("click",function(){
+    var date=lgDate.value||todayStr();
+    var hours=parseFloat(document.getElementById("lgHours").value)||0;
+    var note=document.getElementById("lgNote").value.trim();
+    logs=logs.filter(function(l){return l.date!==date;}); // one entry per day (overwrite)
+    logs.push({date:date,hours:hours,note:note});
+    logs.sort(function(a,b){return a.date<b.date?1:-1;});
+    jset("upp:logs",logs);
+    document.getElementById("lgHours").value="";document.getElementById("lgNote").value="";
+    renderLog();renderDots();
+  });
+
+  function currentStreak(){
+    if(!logs.length)return 0;
+    var set={};logs.forEach(function(l){set[l.date]=true;});
+    var d=parse(todayStr()),streak=0;
+    // allow streak to count from today or yesterday
+    if(!set[d.toISOString().slice(0,10)])d=new Date(d.getTime()-DAY);
+    while(set[d.toISOString().slice(0,10)]){streak++;d=new Date(d.getTime()-DAY);}
+    return streak;
+  }
+
+  var logList=document.getElementById("logList");
+  function renderLog(){
+    var totH=0;logs.forEach(function(l){totH+=l.hours;});
+    document.getElementById("stDays").textContent=logs.length;
+    document.getElementById("stHours").textContent=(Math.round(totH*10)/10);
+    document.getElementById("stAvg").textContent=logs.length?(Math.round(totH/logs.length*10)/10):0;
+    document.getElementById("stStreak").textContent=currentStreak();
+    document.getElementById("hoursTot").innerHTML=(Math.round(totH*10)/10)+'<small>h</small>';
+    if(!logs.length){logList.innerHTML='<div class="empty">No days logged yet. Log today to start your streak.</div>';return;}
+    logList.innerHTML="";
+    logs.slice(0,30).forEach(function(l){
+      var row=document.createElement("div");row.className="logrow";
+      row.innerHTML='<span class="d">'+l.date+'</span><span class="h">'+l.hours+'h</span>'+
+        '<span>'+(l.note?l.note.replace(/</g,"&lt;"):"<span style=\'color:var(--ink-3)\'>—</span>")+'</span>'+
+        '<span class="x" data-d="'+l.date+'">✕</span>';
+      row.querySelector(".x").addEventListener("click",function(){
+        logs=logs.filter(function(x){return x.date!==l.date;});jset("upp:logs",logs);renderLog();renderDots();
+      });
+      logList.appendChild(row);
+    });
+  }
+
+  // ---------- quiz engine ----------
+  var modal=document.getElementById("quizModal");
+  var qmBody=document.getElementById("qmBody");
+  var qmTitle=document.getElementById("qmTitle");
+  var qmResult=document.getElementById("qmResult");
+  var qmCheck=document.getElementById("qmCheck");
+  var activeKey=null, activeChecked=false;
+  var LET=["A","B","C","D"];
+
+  function keyLabel(qk){
+    for(var t in TEXT2KEY){if(TEXT2KEY[t]===qk)return t;} return "Practice";
+  }
+  function openQuiz(qk){
+    var set=QBANK[qk]; if(!set)return;
+    activeKey=qk; activeChecked=false;
+    qmTitle.textContent=keyLabel(qk).replace(/\s*\u2014.*$/,"")+" \u00b7 10 questions";
+    qmResult.textContent=""; qmCheck.textContent="Check answers"; qmCheck.disabled=false;
+    var html="";
+    set.forEach(function(item,qi){
+      html+='<div class="q" data-a="'+item.a+'" data-qi="'+qi+'"><div class="qt">Q'+(qi+1)+'. '+esc(item.q)+'</div><div class="opts">';
+      item.o.forEach(function(opt,oi){
+        html+='<label class="opt" data-oi="'+oi+'"><input type="radio" name="qq'+qi+'" value="'+oi+'"> '+LET[oi]+') '+esc(opt)+'</label>';
+      });
+      html+='</div><div class="exp">'+esc(item.e)+'</div></div>';
+    });
+    qmBody.innerHTML=html;
+    modal.classList.add("open");
+    modal.scrollTop=0;
+  }
+  function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+
+  function checkQuiz(){
+    if(activeChecked){closeQuiz();return;}
+    var set=QBANK[activeKey]; var score=0;
+    var qEls=qmBody.querySelectorAll(".q");
+    qEls.forEach(function(qEl,qi){
+      var ans=parseInt(qEl.getAttribute("data-a"),10);
+      var chosen=qEl.querySelector('input[name="qq'+qi+'"]:checked');
+      var chosenVal=chosen?parseInt(chosen.value,10):-1;
+      if(chosenVal===ans)score++;
+      qEl.querySelectorAll(".opt").forEach(function(op){
+        var oi=parseInt(op.getAttribute("data-oi"),10);
+        if(oi===ans)op.classList.add("correct");
+        else if(oi===chosenVal)op.classList.add("wrong");
+      });
+      qEl.querySelector(".exp").classList.add("show");
+    });
+    qmResult.innerHTML="Score: "+score+"/10"+(score>=8?"  \u2713 strong":score>=5?"  \u2013 revise":"  \u2717 weak \u2014 redrill");
+    qmResult.style.color=score>=8?"var(--green)":score>=5?"var(--amber-deep)":"var(--red)";
+    var prev=scores[activeKey];
+    if(prev==null||score>prev){scores[activeKey]=score;jset("upp:scores",scores);}
+    activeChecked=true; qmCheck.textContent="Close";
+    renderPlan();
+  }
+  function closeQuiz(){modal.classList.remove("open");activeKey=null;activeChecked=false;}
+
+  planEl.addEventListener("click",function(e){
+    var b=e.target.closest(".qbtn"); if(!b)return;
+    e.stopPropagation(); openQuiz(b.getAttribute("data-qk"));
+  });
+  qmCheck.addEventListener("click",checkQuiz);
+  document.getElementById("qmClose").addEventListener("click",closeQuiz);
+  modal.addEventListener("click",function(e){if(e.target===modal)closeQuiz();});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&modal.classList.contains("open"))closeQuiz();});
+
+  // ---------- init ----------
+  renderPlan();updateOverall();renderCountdown();renderDots();renderLog();
+})();
+</script>
+</body>
+</html>
